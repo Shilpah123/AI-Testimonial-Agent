@@ -1,4 +1,4 @@
-from validator_agent import validate_testimonial
+from app.validator_agent import validate_testimonial
 
 def categorize_testimonial(text: str):
     text_lower = text.lower()
