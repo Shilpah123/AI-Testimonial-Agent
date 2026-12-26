@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Testimonial review</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; max-width: 950px; margin: 32px auto; padding: 0 16px; color: #172033; background: #f7f8fb; }
+    .panel, .item { background: white; border: 1px solid #e1e5ed; border-radius: 12px; padding: 20px; margin: 14px 0; }
+    input { padding: 11px; width: min(420px, 90%); border: 1px solid #cbd2df; border-radius: 7px; }
+    button { border: 0; border-radius: 7px; padding: 9px 14px; margin: 8px 8px 0 0; cursor: pointer; background: #1d4ed8; color: white; }
+    button.reject { background: #b45309; } button.delete { background: #b91c1c; }
+    .muted { color: #5b6575; } .quote { white-space: pre-wrap; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <h1>Testimonial review</h1>
+  <p class="muted">Private owner dashboard. Keep your admin token secret and never publish this page with the token embedded in it.</p>
+  <section class="panel">
+    <label for="token">Admin token</label><br>
+    <input id="token" type="password" autocomplete="current-password" placeholder="Paste ADMIN_TOKEN">
+    <button id="load">Load pending submissions</button>
+    <button id="logout" class="reject">Clear token</button>
+    <p id="status" role="status"></p>
+  </section>
+  <main id="items"></main>
+  <script>
+    // Replace with your deployed Render service URL.
+    const API_BASE_URL = "https://YOUR-RENDER-SERVICE.onrender.com";
+    const tokenInput = document.getElementById("token");
+    const statusEl = document.getElementById("status");
+    const itemsEl = document.getElementById("items");
+    const authHeaders = () => ({ "Authorization": `Bearer ${tokenInput.value.trim()}` });
+
+    async function loadItems() {
+      statusEl.textContent = "Loading…";
+      itemsEl.replaceChildren();
+      try {
+        const response = await fetch(`${API_BASE_URL}/admin/submissions?status_filter=pending`, { headers: authHeaders() });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load submissions.");
+        statusEl.textContent = `${data.length} pending submission(s).`;
+        if (!data.length) { itemsEl.textContent = "No pending submissions."; return; }
+        data.forEach(item => {
+          const card = document.createElement("article");
+          card.className = "item";
+          const heading = document.createElement("h2");
+          heading.textContent = `${item.name} — ${item.role}${item.company ? " at " + item.company : ""}`;
+          const quote = document.createElement("p");
+          quote.className = "quote";
+          quote.textContent = item.testimonial;
+          const meta = document.createElement("p");
+          meta.className = "muted";
+          meta.textContent = `Submitted: ${new Date(item.created_at).toLocaleString()} | Categories: ${(item.categories || []).join(", ") || "Uncategorized"}`;
+          card.append(heading, quote, meta);
+          if (item.linkedin) {
+            const link = document.createElement("a");
+            link.href = item.linkedin; link.target = "_blank"; link.rel = "noopener noreferrer";
+            link.textContent = "LinkedIn profile"; card.append(link);
+          }
+          const approve = document.createElement("button");
+          approve.textContent = "Approve & publish";
+          approve.onclick = () => act(item.id, "approve");
+          const reject = document.createElement("button");
+          reject.className = "reject"; reject.textContent = "Reject";
+          reject.onclick = () => act(item.id, "reject");
+          const del = document.createElement("button");
+          del.className = "delete"; del.textContent = "Delete permanently";
+          del.onclick = () => { if (confirm("Permanently delete this submission?")) act(item.id, "delete"); };
+          card.append(approve, reject, del);
+          itemsEl.append(card);
+        });
+      } catch (error) { statusEl.textContent = error.message; }
+    }
+
+    async function act(id, action) {
+      try {
+        const method = action === "delete" ? "DELETE" : "POST";
+        const response = await fetch(`${API_BASE_URL}/admin/submissions/${id}${action === "delete" ? "" : "/" + action}`, {
+          method, headers: authHeaders()
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Action failed.");
+        statusEl.textContent = data.message;
+        await loadItems();
+      } catch (error) { statusEl.textContent = error.message; }
+    }
+    document.getElementById("load").addEventListener("click", loadItems);
+    document.getElementById("logout").addEventListener("click", () => { tokenInput.value = ""; itemsEl.replaceChildren(); statusEl.textContent = "Token cleared."; });
+  </script>
+</body>
+</html>

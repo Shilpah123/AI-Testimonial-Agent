@@ -1,12 +1,8 @@
-def validate_testimonial(text):
-
-    result = {
-        "professional": True,
-        "spam": False,
-        "contains_sensitive_info": False
+def validate_testimonial(text: str):
+    cleaned = text.strip()
+    return {
+        "professional": len(cleaned) >= 30,
+        "spam": False,  # Heuristic placeholder; human approval remains mandatory.
+        "contains_sensitive_info": False,  # Not an automated privacy detector.
+        "length": len(cleaned),
     }
-
-    if len(text.strip()) < 20:
-        result["professional"] = False
-
-    return result
