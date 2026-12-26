@@ -9,8 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 from supabase import create_client, Client
 
-from .testimonial_agent import process_testimonial
-from .github_agent import publish_approved_testimonial
+from app.testimonial_agent import process_testimonial
+from app.github_agent import publish_approved_testimonial
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
@@ -127,6 +127,7 @@ def approve_submission(submission_id: str, _=Depends(require_admin)):
         "testimonial": item["testimonial"],
         "date": item["date"],
         "categories": item.get("categories", []),
+        "approved": True,
     }
     try:
         publish_approved_testimonial(public_entry)
