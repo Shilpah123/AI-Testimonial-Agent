@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, Depends, Header, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 from supabase import create_client, Client
@@ -14,7 +15,8 @@ from app.github_agent import publish_approved_testimonial
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "").strip()
+admin_bearer = HTTPBearer(auto_error=False)
 ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
@@ -46,12 +48,21 @@ def get_db() -> Client:
         )
     return create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
-def require_admin(authorization: Optional[str] = Header(default=None)):
+def require_admin(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(admin_bearer)
+):
     if not ADMIN_TOKEN:
         raise HTTPException(status_code=503, detail="Admin access is not configured.")
-    expected = f"Bearer {ADMIN_TOKEN}"
-    if not authorization or not secrets.compare_digest(authorization, expected):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin credentials.")
+    if (
+        not credentials
+        or credentials.scheme.lower() != "bearer"
+        or not secrets.compare_digest(credentials.credentials, ADMIN_TOKEN)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 class TestimonialSubmission(BaseModel):
     name: str = Field(min_length=2, max_length=100)
